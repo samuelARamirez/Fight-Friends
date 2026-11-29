@@ -5,6 +5,7 @@ import fightfriends.Collectible;
 import fightfriends.Gold;
 import fightfriends.areas.Area;
 import fightfriends.artifacts.Artifact;
+import fightfriends.artifacts.FriendPotion;
 import fightfriends.friends.Friend;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +57,26 @@ public class Player extends Trainer{
     /** Returns unique areas in the order they were first visited. */
     public List<Area> getVisitedAreas() {
         return List.copyOf(visitedAreas);
+    }
+
+    /**
+     * Uses up a potion from the backpack to heal one of the player's friends
+     * @param potion the potion to use
+     * @param friend the friend to heal
+     * @return true if the potion was used, false if the player does not have the potion or the friend
+     */
+    public boolean usePotion(FriendPotion potion, Friend friend){
+        if(!backpack.contains(potion) || !getFriends().contains(friend)){
+            return false;
+        }
+        backpack.remove(potion);
+        friend.heal(friend.getMaxHealth() * potion.getHealPercent() / 100);
+        friend.boostAttackForNextBattle(potion.getStrengthBoostPercent());
+        return true;
+    }
+
+    public void earnMoney(double amount){
+        goldBalance += amount;
     }
 
     public void spendMoney(double amount){
@@ -112,7 +133,7 @@ public class Player extends Trainer{
             logger.info("Not for sale: " + name);
             return false;
         } else if(itemPrice > goldBalance){
-            logger.info("Cannot afford "+name+" for $" + itemPrice);
+            logger.info(String.format("Cannot afford %s for $%.2f", name, itemPrice));
             return false;
         }
 
@@ -120,7 +141,7 @@ public class Player extends Trainer{
         if(pickup(purchasedItem)){
             // added to backpack successfully
             this.spendMoney(itemPrice);
-            logger.info("Purchased "+ purchasedItem.getName()+" for "+itemPrice);
+            logger.info(String.format("Purchased %s for $%.2f", purchasedItem.getName(), itemPrice));
             return true;
         }else{
             merchant.returnItem(purchasedItem, itemPrice);

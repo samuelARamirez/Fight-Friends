@@ -5,11 +5,13 @@ import fightfriends.Gold;
 import fightfriends.artifacts.Artifact;
 import fightfriends.artifacts.ArtifactFactory;
 import fightfriends.friends.Friend;
+import fightfriends.friends.FriendFactory;
 
 import java.util.*;
 
 public class CharacterFactory {
     private static final ArtifactFactory artifactFactory = new ArtifactFactory();
+    private static final FriendFactory friendFactory = new FriendFactory();
     private static final Random rand = new Random();
 
     private static final String[] MERCHANT_NAMES = {"Melvin", "Marv", "Marco", "Mlav the Blacksmith", "Madeline" };
@@ -23,6 +25,10 @@ public class CharacterFactory {
     private static final double CHANCE_OF_GOLD = 1-(CHANCE_OF_FOOD+CHANCE_OF_POTION);
     private static final double MIN_AMT_GOLD = 10;
     private static final double MAX_AMT_GOLD = 50;
+    private static final int MIN_TRAINER_SKILL_LEVEL = 1;
+    private static final int MAX_TRAINER_SKILL_LEVEL = 10;
+    private static final int DEFAULT_NUM_TRAINER_FRIENDS = 3;
+    private static final double MIN_FRIEND_LEVEL_RATIO = .6;
 
     private static String getRandomMerchantName(){
         return MERCHANT_NAMES[rand.nextInt(0, MERCHANT_NAMES.length)];
@@ -31,6 +37,20 @@ public class CharacterFactory {
 
     private static String getRandomTrainerName(){
         return TRAINER_NAMES[rand.nextInt(0, TRAINER_NAMES.length)];
+    }
+
+    private static int getRandomTrainerSkillLevel(){
+        return rand.nextInt(MIN_TRAINER_SKILL_LEVEL, MAX_TRAINER_SKILL_LEVEL + 1);
+    }
+
+    // friends are between 60% and 100% of the trainer's skill level, and never below level 1
+    private List<Friend> getRandomTrainerFriends(int skillLevel){
+        int minFriendLevel = Math.max(1, (int) Math.ceil(skillLevel * MIN_FRIEND_LEVEL_RATIO));
+        List<Friend> friends = new ArrayList<>(DEFAULT_NUM_TRAINER_FRIENDS);
+        for(int i=0; i<DEFAULT_NUM_TRAINER_FRIENDS; i++){
+            friends.add(friendFactory.createFriend(rand.nextInt(minFriendLevel, skillLevel + 1)));
+        }
+        return friends;
     }
 
     private static double findPrice(Collectible item){
@@ -68,8 +88,18 @@ public class CharacterFactory {
     }
 
     public Character createTrainer(){
-        //TODO add in logic to get a random list of friends (probably more functions need to be involved)
-        return createTrainer(getRandomTrainerName());
+        return createTrainer(getRandomTrainerName(), getRandomTrainerSkillLevel());
+    }
+
+    public Character createTrainer(String name, int skillLevel){
+        if(skillLevel < 1){
+            throw new IllegalArgumentException("Trainer skill level must be at least 1");
+        }
+        Trainer trainer = new Trainer(name);
+        for(Friend friend : getRandomTrainerFriends(skillLevel)){
+            trainer.addFriend(friend);
+        }
+        return trainer;
     }
 
     public Character createTrainer(String name){

@@ -1,29 +1,33 @@
 package fightfriends.artifacts;
 
+/** Heals a percent of a friend's max health and boosts its attack by a percent for its next battle. */
 public class FriendPotion extends Artifact{
-    private final double healthPoints;
-    private final double strengthPoints;
+    private final double healPercent;
+    private final double strengthBoostPercent;
 
-    public FriendPotion(String name, double healthPoints, double strengthPoints) {
+    // keeps potion prices close to what they were when potions healed flat points
+    private static final double PERCENT_PER_POWER = 10.0;
+
+    public FriendPotion(String name, double healPercent, double strengthBoostPercent) {
         super(name);
-        this.healthPoints = healthPoints;
-        this.strengthPoints = strengthPoints;
+        this.healPercent = healPercent;
+        this.strengthBoostPercent = strengthBoostPercent;
     }
 
-    public double getHealthPoints(){
-        return this.healthPoints;
+    public double getHealPercent(){
+        return this.healPercent;
     }
 
-    public double getStrengthPoints(){
-        return this.strengthPoints;
+    public double getStrengthBoostPercent(){
+        return this.strengthBoostPercent;
     }
 
     @Override
     public String toString(){
-        return String.format("%s (health:{%.2f}, strength: {%.2f)", this.getName(), healthPoints, strengthPoints);
+        return String.format("%s (heal: %.2f%%, strength boost: %.2f%%)", this.getName(), healPercent, strengthBoostPercent);
     }
 
     public double getPower(){
-        return getHealthPoints()+getStrengthPoints();
+        return (getHealPercent()+getStrengthBoostPercent())/PERCENT_PER_POWER;
     }
 }

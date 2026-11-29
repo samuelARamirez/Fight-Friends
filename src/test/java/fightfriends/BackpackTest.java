@@ -8,6 +8,7 @@ import java.util.List;
 
 import static fightfriends.Backpack.INDENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -102,5 +103,16 @@ public class BackpackTest {
         assertEquals("Leashes: \n" + INDENT + "Basic Leash, 50.0\n", backpack.toString());
         assertTrue(backpack.getFoodList().isEmpty());
         assertTrue(backpack.getFriendPotionList().isEmpty());
+    }
+
+    @Test
+    void testRemovingItems() {
+        Artifact carrot = artifactFactory.createFood("Carrot", 10);
+        Backpack backpack = new Backpack();
+        backpack.add(carrot);
+
+        assertTrue(backpack.remove(carrot));
+        assertEquals(0, backpack.getNumItemsInBackpack());
+        assertFalse(backpack.remove(carrot));
     }
 }

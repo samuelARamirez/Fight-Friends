@@ -1,6 +1,28 @@
 package fightfriends.friends;
 
+import java.util.Random;
+
 public class FriendFactory {
+    private final String[] friendNames = {"Ember", "Bruno", "Shadow", "Tusk", "Pip", "Maple", "Juniper"};
+    private final Random rand = new Random();
+
+    private String getRandomFriendName(){
+        return friendNames[rand.nextInt(0, friendNames.length)];
+    }
+
+    public Friend createFriend(){
+        return createFriend(1);
+    }
+
+    public Friend createFriend(int level){
+        String name = getRandomFriendName();
+        switch (rand.nextInt(4)) {
+            case 0: return createBear(name, level);
+            case 1: return createElephant(name, level);
+            case 2: return createFox(name, level);
+            default: return createWolf(name, level);
+        }
+    }
 
     public Friend createBear(String name, int level) {
         return new Bear(name, level);

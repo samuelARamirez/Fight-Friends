@@ -1,5 +1,6 @@
 package fightfriends.characters;
 
+import fightfriends.friends.Friend;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,5 +40,25 @@ class CharacterFactoryTest {
         assertTrue(merchant.isMerchant());
         assertFalse(merchant.isTrainer());
         assertFalse(merchant.isPlayer());
+    }
+
+    @Test
+    void testRandomTrainerHasThreeFriends() {
+        Trainer trainer = (Trainer) factory.createTrainer();
+        assertEquals(3, trainer.getFriends().size());
+    }
+
+    @Test
+    void testTrainerFriendLevelsComeFromSkillLevel() {
+        for (int i = 0; i < 20; i++) {
+            Trainer trainer = (Trainer) factory.createTrainer("Sam", 10);
+            for (Friend friend : trainer.getFriends()) {
+                assertTrue(friend.getLevel() >= 6 && friend.getLevel() <= 10);
+            }
+        }
+        for (Friend friend : ((Trainer) factory.createTrainer("Sam", 1)).getFriends()) {
+            assertEquals(1, friend.getLevel());
+        }
+        assertThrows(IllegalArgumentException.class, () -> factory.createTrainer("Sam", 0));
     }
 }

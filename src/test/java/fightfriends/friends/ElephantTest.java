@@ -8,7 +8,7 @@ class ElephantTest {
     private final FriendFactory friendFactory = new FriendFactory();
 
     @Test
-    void startsAtSpecifiedLevelWithBaseStats() {
+    void startsAtSpecifiedLevelWithScaledBaseStats() {
         Friend subject = friendFactory.createElephant("Leveled", 3);
 
         assertEquals("Leveled", subject.getName());
@@ -16,13 +16,14 @@ class ElephantTest {
         assertEquals(3, subject.getLevel());
         assertEquals(0, subject.getExperiencePoints());
         assertEquals(300, subject.getExperiencePointsNeededToLevelUp());
-        assertEquals(180.0, subject.getHealth());
-        assertEquals(8.0, subject.getAttack());
-        assertEquals(2.0, subject.getSpeed());
+        // level 3 stats are 120% of the level 1 stats
+        assertEquals(180.0 * 1.2, subject.getHealth(), 1e-9);
+        assertEquals(8.0 * 1.2, subject.getAttack(), 1e-9);
+        assertEquals(2.0 * 1.2, subject.getSpeed(), 1e-9);
     }
 
     @Test
-    void startsAtSpecifiedLevelWithCustomStats() {
+    void startsAtSpecifiedLevelWithScaledCustomStats() {
         Friend subject = friendFactory.createElephant("Custom", 125.5, 17.5, 6.5, 4);
 
         assertEquals("Custom", subject.getName());
@@ -30,9 +31,10 @@ class ElephantTest {
         assertEquals(4, subject.getLevel());
         assertEquals(0, subject.getExperiencePoints());
         assertEquals(400, subject.getExperiencePointsNeededToLevelUp());
-        assertEquals(125.5, subject.getHealth());
-        assertEquals(17.5, subject.getAttack());
-        assertEquals(6.5, subject.getSpeed());
+        // custom stats are level 1 stats, so level 4 stats are 130% of them
+        assertEquals(125.5 * 1.3, subject.getHealth(), 1e-9);
+        assertEquals(17.5 * 1.3, subject.getAttack(), 1e-9);
+        assertEquals(6.5 * 1.3, subject.getSpeed(), 1e-9);
     }
 
     @Test
