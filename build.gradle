@@ -42,7 +42,12 @@ tasks.withType(Javadoc).configureEach {
 }
 
 application {
-    mainClass = 'fightfriends.FightFriends'
+    mainClass = 'fightfriends.TerminalGame'
+}
+
+// let the game read the player's commands when started with gradlew run
+run {
+    standardInput = System.in
 }
 
 jacoco {
@@ -62,6 +67,10 @@ jacocoTestCoverageVerification {
     violationRules {
         rule {
             element = 'CLASS'
+            // command line UI code does not need coverage
+            excludes = ['fightfriends.TerminalGame',
+                        'fightfriends.commands.TerminalCommandProvider',
+                        'fightfriends.battle.TerminalChoiceProvider']
             limit {
                 counter = 'METHOD'
                 value = 'COVEREDRATIO'

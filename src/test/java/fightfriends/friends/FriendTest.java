@@ -198,4 +198,11 @@ class FriendTest {
         assertEquals(10, bear.getBattleAttack());
         assertThrows(IllegalArgumentException.class, () -> bear.boostAttackForNextBattle(-1));
     }
+
+    @Test
+    void descriptionIncludesSpeciesLevelAndHealth() {
+        Friend fox = friendFactory.createFox("Ember", 100, 10, 10, 2);
+        fox.setHealth(40);
+        assertEquals("Ember (Fox, level 2, health 40.0/110.0)", fox.toString());
+    }
 }

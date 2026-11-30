@@ -23,17 +23,27 @@ public class Merchant extends Character{
         return itemsForSale.keySet().stream().toList();
     }
 
-    private Collectible lookupItemByName(String name){
+    /** Finds the first item with this name; several items can share a name, so prefer the item versions below. */
+    public Collectible lookupItemByName(String name){
         return itemsForSale.keySet().stream().filter(
                 possibleItem -> Objects.equals(possibleItem.getName(), name)
-            ).toList().getFirst();
+            ).findFirst().orElse(null);
     }
 
     public Collectible purchaseItemByName(String name){
-        Collectible item = lookupItemByName(name);
-        if(item != null){
-            itemsForSale.remove(item);
+        return purchaseItem(lookupItemByName(name));
+    }
+
+    /**
+     * Sells this exact item
+     * @param item the item to sell
+     * @return the item, or null if it is not for sale
+     */
+    public Collectible purchaseItem(Collectible item){
+        if(item == null || !itemsForSale.containsKey(item)){
+            return null;
         }
+        itemsForSale.remove(item);
         return item;
     }
 
@@ -42,7 +52,12 @@ public class Merchant extends Character{
     }
 
     public Double askPrice(String name){
-        return itemsForSale.get(lookupItemByName(name));
+        return askPrice(lookupItemByName(name));
+    }
+
+    /** The price of this exact item, or null if it is not for sale. */
+    public Double askPrice(Collectible item){
+        return itemsForSale.get(item);
     }
 
     @Override
