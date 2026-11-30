@@ -24,6 +24,11 @@ public class Leash extends Artifact {
         return capturePower;
     }
 
+    @Override
+    public String toString() {
+        return String.format("%s (capture power: %.2f)", getName(), capturePower);
+    }
+
 
     public Boolean tryToCaptureFriend(Friend friendToCapture) {
         if (friendToCapture.getHealth() <= 0 || capturePower <= 0) {

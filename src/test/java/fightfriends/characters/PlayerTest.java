@@ -251,4 +251,41 @@ public class PlayerTest {
         assertEquals(20, wildFox.getHealth());
         assertTrue(player.getBackpack().contains(potion));
     }
+
+    @Test
+    void testCannotBuyWhatTheMerchantDoesNotHave(){
+        Player player = (Player)factory.createPlayer("Sam");
+        double startingGold = player.getGoldBalance();
+        Merchant merchant = new Merchant("Marv");
+
+        assertNull(merchant.askPrice("Unicorn"));
+        assertNull(merchant.purchaseItemByName("Unicorn"));
+        assertFalse(player.purchaseItem(merchant, "Unicorn"));
+        assertEquals(startingGold, player.getGoldBalance());
+    }
+
+    @Test
+    void testBuyingTheExactItemWhenNamesMatch(){
+        Player player = (Player)factory.createPlayer("Sam");
+        double startingGold = player.getGoldBalance();
+        ArtifactFactory artifactFactory = new ArtifactFactory();
+        Collectible bigBread = artifactFactory.createFood("bread", 1.39);
+        Collectible smallBread = artifactFactory.createFood("bread", 0.50);
+        Merchant merchant = new Merchant("Mlav", new HashMap<>(Map.of(bigBread, 3.47, smallBread, 1.25)));
+
+        // each bread has its own price even though they share a name
+        assertEquals(3.47, merchant.askPrice(bigBread));
+        assertEquals(1.25, merchant.askPrice(smallBread));
+
+        assertTrue(player.purchaseItem(merchant, smallBread));
+        assertEquals(startingGold - 1.25, player.getGoldBalance(), 1e-9);
+        assertTrue(player.getBackpack().contains(smallBread));
+        assertFalse(player.getBackpack().contains(bigBread));
+        assertEquals(List.of(bigBread), merchant.viewItemsForSale());
+
+        // the same bread cannot be bought twice
+        assertNull(merchant.purchaseItem(smallBread));
+        assertFalse(player.purchaseItem(merchant, smallBread));
+        assertNull(merchant.purchaseItem((Collectible) null));
+    }
 }

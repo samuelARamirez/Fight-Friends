@@ -138,6 +138,11 @@ public abstract class Friend implements Collectible {
 
     public abstract String getSpecies();
 
+    @Override
+    public String toString() {
+        return String.format("%s (%s, level %d, health %.1f/%.1f)", name, getSpecies(), level, health, maxHealth);
+    }
+
     public double getPower(){
         return health+attack+speed;
     }

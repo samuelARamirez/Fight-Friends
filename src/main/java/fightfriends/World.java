@@ -75,6 +75,19 @@ public class World {
         return getAreaAt(findLocationOf(getPlayer()));
     }
 
+    /** The positions directly north, east, south, and west of a position that are inside the world. */
+    public List<Position> getNeighborsOf(Position position) {
+        List<Position> neighbors = new ArrayList<>();
+        int[][] directions = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (int[] direction : directions) {
+            Position neighbor = new Position(position.xPos() + direction[0], position.yPos() + direction[1]);
+            if (getAreaAt(neighbor) != null) {
+                neighbors.add(neighbor);
+            }
+        }
+        return neighbors;
+    }
+
     public boolean movePlayer(int x, int y) {
         Player player = getPlayer();
         Position current = findLocationOf(player);

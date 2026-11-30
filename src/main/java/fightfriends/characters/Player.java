@@ -128,16 +128,31 @@ public class Player extends Trainer{
      * @return true if item purchased successfully, false otherwise
      */
     public boolean purchaseItem(Merchant merchant, String name){
-        Double itemPrice = merchant.askPrice(name);
-        if(itemPrice == null || itemPrice <0){
+        Collectible item = merchant.lookupItemByName(name);
+        if(item == null){
             logger.info("Not for sale: " + name);
             return false;
+        }
+        return purchaseItem(merchant, item);
+    }
+
+    /**
+     * Attempts to purchase this exact item from a Merchant, which matters when several items share a name
+     * @param merchant The Merchant to purchase from
+     * @param item The item to purchase
+     * @return true if item purchased successfully, false otherwise
+     */
+    public boolean purchaseItem(Merchant merchant, Collectible item){
+        Double itemPrice = merchant.askPrice(item);
+        if(itemPrice == null || itemPrice <0){
+            logger.info("Not for sale: " + item.getName());
+            return false;
         } else if(itemPrice > goldBalance){
-            logger.info(String.format("Cannot afford %s for $%.2f", name, itemPrice));
+            logger.info(String.format("Cannot afford %s for $%.2f", item.getName(), itemPrice));
             return false;
         }
 
-        Collectible purchasedItem = merchant.purchaseItemByName(name);
+        Collectible purchasedItem = merchant.purchaseItem(item);
         if(pickup(purchasedItem)){
             // added to backpack successfully
             this.spendMoney(itemPrice);

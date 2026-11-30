@@ -53,4 +53,10 @@ class LeashTest {
         assertEquals(50, leash.getCapturePower());
         assertEquals(50, leash.getPower());
     }
+
+    @Test
+    void descriptionIncludesNameAndCapturePower() {
+        Leash leash = new ArtifactFactory().createLeash("Rope Leash", 42.5);
+        assertEquals("Rope Leash (capture power: 42.50)", leash.toString());
+    }
 }

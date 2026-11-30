@@ -9,6 +9,8 @@ import fightfriends.artifacts.ArtifactFactory;
 import fightfriends.artifacts.FriendPotion;
 import fightfriends.battle.ChoiceProvider;
 import fightfriends.battle.RandomChoiceProvider;
+import fightfriends.commands.AutomaticCommandProvider;
+import fightfriends.commands.CommandFactory;
 import fightfriends.characters.Character;
 import fightfriends.characters.CharacterFactory;
 import fightfriends.characters.Merchant;
@@ -34,9 +36,9 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FightFriendsTest {
-    private static final int WORLD_SIZE = 10;
-    private static final int VILLAGE_X = WORLD_SIZE / 2;
-    private static final int VILLAGE_Y = WORLD_SIZE / 2;
+    private static final int WORLD_SIZE = FightFriends.WORLD_SIZE;
+    private static final int VILLAGE_X = FightFriends.VILLAGE_X;
+    private static final int VILLAGE_Y = FightFriends.VILLAGE_Y;
     private static final int MAX_TURNS = 200;
     private static final int MAX_NUM_FRIENDS = 3;
     private static final long SEED = 42;
@@ -45,7 +47,7 @@ class FightFriendsTest {
     private final AreaFactory areaFactory = new AreaFactory();
     private final ArtifactFactory artifactFactory = new ArtifactFactory();
     private final FriendFactory friendFactory = new FriendFactory();
-    private final Logger gameLogger = (Logger) LoggerFactory.getLogger(FightFriends.class);
+    private final Logger gameLogger = (Logger) LoggerFactory.getLogger("fightfriends");
     private final MoveProvider moveEast = world -> new World.Position(1, 0);
     private final ChoiceProvider alwaysNormal = (battle, friend) -> new NormalStrategy();
     private ListAppender<ILoggingEvent> gameLogs;
@@ -66,14 +68,9 @@ class FightFriendsTest {
         return gameLogs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
 
-    /** A 10 x 10 world with the home village (one merchant, one trainer) in the center. */
+    /** The same 10 x 10 world the terminal game uses, with the home village in the center. */
     private World buildGameWorld(Player player, long seed) {
-        return new World.Builder(new Random(seed))
-                .randomGridOfNxM(WORLD_SIZE, WORLD_SIZE)
-                .setHomeVillageAtXY(VILLAGE_X, VILLAGE_Y)
-                .addPlayerAtXY(VILLAGE_X, VILLAGE_Y, player)
-                .populateAreasRandomly()
-                .build();
+        return FightFriends.buildWorld(player, new Random(seed));
     }
 
     /** Two forests side by side with the player starting in the west one. */
@@ -83,9 +80,18 @@ class FightFriendsTest {
                 .addPlayer(player);
     }
 
-    /** A game where every choice is scripted: move east, buy everything, and both sides fight normally. */
+    /** An automatic player that moves with the given moves, buys everything, and has both sides fight normally. */
+    private AutomaticCommandProvider automaticPlayer(MoveProvider moves) {
+        return new AutomaticCommandProvider(moves, new BuyEverythingProvider(), new CommandFactory(alwaysNormal, alwaysNormal));
+    }
+
+    /**
+     * A game where every choice is scripted and the player always tries to move east.
+     * Each turn the player acts in its current area and then moves, so turn 1 happens in the
+     * starting area and turn 2 happens in the east area.
+     */
     private FightFriends scriptedGame(World world, int maxTurns) {
-        return new FightFriends(world, moveEast, new BuyEverythingProvider(), alwaysNormal, alwaysNormal, maxTurns);
+        return new FightFriends(world, automaticPlayer(moveEast), maxTurns);
     }
 
     private FriendPotion potion(double healPercent) {
@@ -105,8 +111,9 @@ class FightFriendsTest {
         Player player = (Player) characterFactory.createPlayer("Sam");
         double startingHealth = player.getHealthPoints();
         World world = buildGameWorld(player, SEED);
-        FightFriends game = new FightFriends(world, new RandomMoveProvider(new Random(SEED)),
-                new RandomChoiceProvider(new Random(SEED)), MAX_TURNS);
+        FightFriends game = new FightFriends(world, new AutomaticCommandProvider(new RandomMoveProvider(new Random(SEED)),
+                new BuyEverythingProvider(), new CommandFactory(new RandomChoiceProvider(new Random(SEED)),
+                new RandomChoiceProvider(new Random(SEED)))), MAX_TURNS);
 
         game.play();
 
@@ -121,7 +128,11 @@ class FightFriendsTest {
         assertTrue(player.getVisitedAreas().contains(world.getPlayerArea()));
 
         // gold can always be picked up, so the player never leaves any behind
+        // (the area the player just moved into on the last turn has not been explored yet)
         for (Area area : player.getVisitedAreas()) {
+            if (area == world.getPlayerArea()) {
+                continue;
+            }
             assertTrue(area.getCollectibles().stream().noneMatch(Gold.class::isInstance),
                     "Gold was left behind in " + area.getName());
         }
@@ -213,11 +224,12 @@ class FightFriendsTest {
         Player player = (Player) characterFactory.createPlayer("Sam");
         double startingGold = player.getGoldBalance();
         World world = twoForests(player).addCollectibleAtXY(0, 0, artifactFactory.createGold("Gold", 25)).build();
-        FightFriends game = new FightFriends(world, moveEast, alwaysNormal, 0);
+        FightFriends game = scriptedGame(world, 1);
 
         game.play();
 
-        assertEquals(0, game.getTurnCount());
+        assertEquals(1, game.getTurnCount());
+        assertEquals(new World.Position(1, 0), world.findLocationOf(player));
         assertEquals(startingGold + 25, player.getGoldBalance());
         assertTrue(world.getAreaAt(0, 0).getCollectibles().isEmpty());
     }
@@ -227,11 +239,11 @@ class FightFriendsTest {
         Player player = (Player) characterFactory.createPlayer("Sam");
         Friend fox = friendFactory.createFox("Ember");
         World world = twoForests(player).addCollectibleAtXY(1, 0, fox).build();
-        FightFriends game = new FightFriends(world, moveEast, alwaysNormal, 1);
+        FightFriends game = scriptedGame(world, 2);
 
         game.play();
 
-        assertEquals(1, game.getTurnCount());
+        assertEquals(2, game.getTurnCount());
         assertTrue(game.isGameOver());
         assertEquals(new World.Position(1, 0), world.findLocationOf(player));
         assertEquals(List.of(fox), player.getFriends());
@@ -243,7 +255,7 @@ class FightFriendsTest {
     void itemsThatDoNotFitAreLeftBehind() {
         Player player = new Player("Sam", 10, new ArrayList<>(), MAX_NUM_FRIENDS, new Backpack(new ArrayList<>(), 0), 0);
         World world = twoForests(player).addCollectibleAtXY(0, 0, artifactFactory.createFood("apple", 1)).build();
-        FightFriends game = new FightFriends(world, moveEast, alwaysNormal, 0);
+        FightFriends game = scriptedGame(world, 1);
 
         game.play();
 
@@ -255,7 +267,7 @@ class FightFriendsTest {
     void blockedMoveStillUsesUpATurn() {
         Player player = (Player) characterFactory.createPlayer("Sam");
         World world = twoForests(player).build();
-        FightFriends game = new FightFriends(world, current -> new World.Position(5, 5), alwaysNormal, 1);
+        FightFriends game = new FightFriends(world, automaticPlayer(current -> new World.Position(5, 5)), 1);
 
         game.play();
 
@@ -277,7 +289,7 @@ class FightFriendsTest {
         double startingHealth = player.getHealthPoints();
         World world = twoForests(player).addCharacterAtXY(1, 0, rival).build();
 
-        scriptedGame(world, 1).play();
+        scriptedGame(world, 2).play();
 
         assertTrue(loggedMessages().contains("Sam challenged Rival to a battle"));
         assertTrue(loggedMessages().contains("Sam beat Rival and earned $30.00 gold"));
@@ -304,7 +316,7 @@ class FightFriendsTest {
         double startingHealth = player.getHealthPoints();
         World world = twoForests(player).addCharacterAtXY(1, 0, rival).build();
 
-        scriptedGame(world, 1).play();
+        scriptedGame(world, 2).play();
 
         assertTrue(loggedMessages().contains("Sam lost to Rival and lost 2.0 health"));
         assertEquals(startingHealth - 2, player.getHealthPoints());
@@ -325,7 +337,7 @@ class FightFriendsTest {
         double startingHealth = player.getHealthPoints();
         World world = twoForests(player).addCharacterAtXY(1, 0, rival).build();
 
-        scriptedGame(world, 1).play();
+        scriptedGame(world, 2).play();
 
         assertTrue(loggedMessages().contains("Sam and Rival fought to a draw"));
         assertEquals(startingHealth, player.getHealthPoints());
@@ -344,8 +356,9 @@ class FightFriendsTest {
 
         game.play();
 
+        // the player was knocked out partway through turn 2, so the game ended right there
         assertFalse(game.playerIsAlive());
-        assertEquals(1, game.getTurnCount());
+        assertEquals(2, game.getTurnCount());
     }
 
     @Test
@@ -354,7 +367,7 @@ class FightFriendsTest {
         Trainer rival = (Trainer) characterFactory.createTrainer("Rival");
         rival.addFriend(friendFactory.createWolf("Shadow"));
         World world = twoForests(player).addCharacterAtXY(1, 0, rival).build();
-        FightFriends game = new FightFriends(world, moveEast, alwaysNormal, 1);
+        FightFriends game = scriptedGame(world, 2);
 
         game.play();
 
@@ -372,9 +385,9 @@ class FightFriendsTest {
         Merchant merchant = (Merchant) characterFactory.createMerchant("Marv", itemsForSale);
         World world = twoForests(player).addCharacterAtXY(1, 0, merchant).build();
 
-        scriptedGame(world, 1).play();
+        scriptedGame(world, 2).play();
 
-        assertTrue(loggedMessages().contains("Sam met the merchant Marv"));
+        assertTrue(loggedMessages().stream().anyMatch(message -> message.startsWith("Sam bought apple")));
         assertEquals(List.of(apple), player.getBackpack().getItems());
         assertEquals(startingGold - 2, player.getGoldBalance());
         assertEquals(List.of(elixir), merchant.viewItemsForSale());
@@ -388,7 +401,7 @@ class FightFriendsTest {
                 new Backpack(new ArrayList<>(List.of(potion(5), potion(5), potion(5))), 5), 0);
         World world = twoForests(player).build();
 
-        scriptedGame(world, 0).play();
+        scriptedGame(world, 1).play();
 
         assertEquals(50, fox.getHealth());
         assertEquals(1, player.getBackpack().getFriendPotionList().size());
@@ -403,7 +416,7 @@ class FightFriendsTest {
                 new Backpack(new ArrayList<>(List.of(potion(5))), 5), 0);
         World world = twoForests(player).build();
 
-        scriptedGame(world, 0).play();
+        scriptedGame(world, 1).play();
 
         assertEquals(50, fox.getHealth());
         assertEquals(1, player.getBackpack().getFriendPotionList().size());
@@ -417,7 +430,7 @@ class FightFriendsTest {
         player.addFriend(fox);
         World world = twoForests(player).addCollectibleAtXY(0, 0, potion(30)).build();
 
-        scriptedGame(world, 0).play();
+        scriptedGame(world, 1).play();
 
         // still under half, but there are no potions left to use
         assertEquals(40, fox.getHealth());
@@ -433,7 +446,7 @@ class FightFriendsTest {
         rival.addFriend(friendFactory.createBear("Bruno", 100, 12, 5, 4));
         World world = twoForests(player).addCharacterAtXY(1, 0, rival).build();
 
-        scriptedGame(world, 1).play();
+        scriptedGame(world, 2).play();
 
         assertTrue(loggedMessages().contains("Sam lost to Rival and lost 2.0 health"));
         // potions heal a percent of max health: 40% of 1
@@ -451,7 +464,7 @@ class FightFriendsTest {
         rival.addFriend(friendFactory.createWolf("Shadow", 15, 1, 10));
         World world = twoForests(player).addCharacterAtXY(1, 0, rival).build();
 
-        scriptedGame(world, 1).play();
+        scriptedGame(world, 2).play();
 
         // healed 20% to 60, then the boosted attack of 15 knocked out the wolf in one hit, so only 1 damage was taken
         assertTrue(loggedMessages().contains("Sam beat Rival and earned $10.00 gold"));
@@ -465,7 +478,7 @@ class FightFriendsTest {
         Player player = (Player) characterFactory.createPlayer("Sam");
         World world = twoForests(player).build();
         player.loseHealth(player.getHealthPoints());
-        FightFriends game = new FightFriends(world, moveEast, alwaysNormal, MAX_TURNS);
+        FightFriends game = scriptedGame(world, MAX_TURNS);
 
         game.play();
 
