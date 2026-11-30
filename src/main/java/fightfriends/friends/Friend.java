@@ -6,11 +6,14 @@ import fightfriends.Collectible;
 public abstract class Friend implements Collectible {
     private final String name;
     private double health;
+    private double maxHealth;
     private double attack;
+    private double attackBoostPercent;
     private double speed;
     private int level;
     private int experiencePoints;
     static final int EXPERIENCE_POINTS_NEEDED_RATIO = 100;
+    static final double STAT_GROWTH_PER_LEVEL = 0.1;
 
     protected Friend(String name, double health, double attack, double speed) {
         this(name, health, attack, speed, 1);
@@ -20,12 +23,20 @@ public abstract class Friend implements Collectible {
         if (level < 1) {
             throw new IllegalArgumentException("Friend level must be at least 1");
         }
+        // the given stats are the level 1 stats, so they are grown to match the starting level
+        double statMultiplier = getStatMultiplier(level);
         this.name = name;
-        this.health = health;
-        this.attack = attack;
-        this.speed = speed;
+        this.health = health * statMultiplier;
+        this.maxHealth = this.health;
+        this.attack = attack * statMultiplier;
+        this.speed = speed * statMultiplier;
         this.level = level;
         this.experiencePoints = 0;
+    }
+
+    /** Stats grow linearly: base * (1 + growth * (level - 1)). */
+    private static double getStatMultiplier(int level) {
+        return 1 + STAT_GROWTH_PER_LEVEL * (level - 1);
     }
 
     public void gainExp(int experiencePointsGained) {
@@ -45,7 +56,13 @@ public abstract class Friend implements Collectible {
         }
 
         experiencePoints -= getExperiencePointsNeededToLevelUp();
+        // scaling by the ratio keeps stats on the linear curve and keeps damaged friends proportionally damaged
+        double growth = getStatMultiplier(level + 1) / getStatMultiplier(level);
         level++;
+        health *= growth;
+        maxHealth *= growth;
+        attack *= growth;
+        speed *= growth;
     }
 
     public int getExperiencePointsNeededToLevelUp() {
@@ -70,12 +87,45 @@ public abstract class Friend implements Collectible {
         this.health = health;
     }
 
+    public double getMaxHealth() {
+        return maxHealth;
+    }
+
+    /** Restores health without going over max health; this also revives a knocked out friend. */
+    public void heal(double amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Healing amount must be positive");
+        }
+        health = Math.min(maxHealth, health + amount);
+    }
+
     public double getAttack() {
         return attack;
     }
 
     public void setAttack(double attack) {
         this.attack = attack;
+    }
+
+    /** Boosts attack by a percent until the end of the next battle; boosts from several potions add up. */
+    public void boostAttackForNextBattle(double percent) {
+        if (percent < 0) {
+            throw new IllegalArgumentException("Attack boost must be positive");
+        }
+        attackBoostPercent += percent;
+    }
+
+    public double getAttackBoostPercent() {
+        return attackBoostPercent;
+    }
+
+    /** The attack used in battle, including any boost waiting for the next battle. */
+    public double getBattleAttack() {
+        return attack * (1 + attackBoostPercent / 100);
+    }
+
+    public void clearAttackBoost() {
+        attackBoostPercent = 0;
     }
 
     public double getSpeed() {

@@ -87,14 +87,15 @@ public class Battle implements Subject {
             draw = true;
             String escapedName = userEscaped ? userFriend.getName() : enemyFriend.getName();
             notifyObservers(escapedName + " escaped. Battle ended in a draw.");
+            clearAttackBoosts();
             return;
         }
 
         // Calculate both hits before applying either, so both friends act this turn.
         double damageToEnemy = Math.max(0,
-                enemyStrategy.incomingDamage(userStrategy.outgoingDamage(userFriend.getAttack())));
+                enemyStrategy.incomingDamage(userStrategy.outgoingDamage(userFriend.getBattleAttack())));
         double damageToUser = Math.max(0,
-                userStrategy.incomingDamage(enemyStrategy.outgoingDamage(enemyFriend.getAttack())));
+                userStrategy.incomingDamage(enemyStrategy.outgoingDamage(enemyFriend.getBattleAttack())));
 
         double userHealthBefore = userFriend.getHealth();
         double enemyHealthBefore = enemyFriend.getHealth();
@@ -103,11 +104,12 @@ public class Battle implements Subject {
         battleOver = userFriend.getHealth() == 0 || enemyFriend.getHealth() == 0;
         draw = userFriend.getHealth() == 0 && enemyFriend.getHealth() == 0;
 
-        notifyObservers(userFriend.getName() + " lost " + (userHealthBefore - userFriend.getHealth())
-                + " health; remaining: " + userFriend.getHealth());
-        notifyObservers(enemyFriend.getName() + " lost " + (enemyHealthBefore - enemyFriend.getHealth())
-                + " health; remaining: " + enemyFriend.getHealth());
+        notifyObservers(String.format("%s lost %.1f health; remaining: %.1f", userFriend.getName(),
+                userHealthBefore - userFriend.getHealth(), userFriend.getHealth()));
+        notifyObservers(String.format("%s lost %.1f health; remaining: %.1f", enemyFriend.getName(),
+                enemyHealthBefore - enemyFriend.getHealth(), enemyFriend.getHealth()));
         if (battleOver) {
+            clearAttackBoosts();
             if (draw) {
                 notifyObservers("Both friends were knocked out. Battle ended in a draw.");
             } else {
@@ -115,5 +117,11 @@ public class Battle implements Subject {
                 notifyObservers(winner + " won the battle.");
             }
         }
+    }
+
+    // potion boosts only last for one battle
+    private void clearAttackBoosts() {
+        userFriend.clearAttackBoost();
+        enemyFriend.clearAttackBoost();
     }
 }

@@ -1,13 +1,14 @@
 package fightfriends.characters;
 
 import fightfriends.areas.AreaFactory;
-import fightfriends.friends.FriendFactory;
 import fightfriends.Collectible;
 import fightfriends.Gold;
 import fightfriends.areas.Area;
 import fightfriends.artifacts.Artifact;
 import fightfriends.artifacts.ArtifactFactory;
+import fightfriends.artifacts.FriendPotion;
 import fightfriends.friends.Friend;
+import fightfriends.friends.FriendFactory;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -92,6 +93,15 @@ public class PlayerTest {
         player.spendMoney(50);
 
         assertEquals(currentGold-50, player.getGoldBalance());
+    }
+
+    @Test
+    void testEarningMoney(){
+        Player player = (Player)factory.createPlayer("Sam");
+        double currentGold = player.getGoldBalance();
+        player.earnMoney(30);
+
+        assertEquals(currentGold+30, player.getGoldBalance());
     }
 
     @Test
@@ -209,5 +219,36 @@ public class PlayerTest {
         assertEquals(balance, player.getGoldBalance());
         assertTrue(merchant.viewItemsForSale().contains(bread));
         assertTrue(player.getBackpack().getItems().isEmpty());
+    }
+
+    @Test
+    void testUsingPotionsOnFriends(){
+        Player player = (Player)factory.createPlayer("Sam");
+        Friend fox = new FriendFactory().createFox("Ember", 100, 10, 10);
+        fox.setHealth(20);
+        player.addFriend(fox);
+        FriendPotion potion = (FriendPotion) new ArtifactFactory().createPotion("Water of Life", 5, 1);
+        player.getBackpack().add(potion);
+
+        assertTrue(player.usePotion(potion, fox));
+        // 5% of 100 max health, and a 1% attack boost for the next battle
+        assertEquals(25, fox.getHealth());
+        assertEquals(1, fox.getAttackBoostPercent());
+        assertFalse(player.getBackpack().contains(potion));
+        // the potion is used up
+        assertFalse(player.usePotion(potion, fox));
+    }
+
+    @Test
+    void testCannotUsePotionsOnSomeoneElsesFriend(){
+        Player player = (Player)factory.createPlayer("Sam");
+        Friend wildFox = new FriendFactory().createFox("Wild", 100, 10, 10);
+        wildFox.setHealth(20);
+        FriendPotion potion = (FriendPotion) new ArtifactFactory().createPotion("Water of Life", 5, 1);
+        player.getBackpack().add(potion);
+
+        assertFalse(player.usePotion(potion, wildFox));
+        assertEquals(20, wildFox.getHealth());
+        assertTrue(player.getBackpack().contains(potion));
     }
 }

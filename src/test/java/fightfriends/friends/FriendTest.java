@@ -2,6 +2,8 @@ package fightfriends.friends;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class FriendTest {
@@ -78,6 +80,40 @@ class FriendTest {
     }
 
     @Test
+    void levelingUpGrowsStatsLinearly() {
+        Friend bear = friendFactory.createBear("Bear", 100, 10, 5);
+        bear.gainExp(100);
+        bear.levelUp();
+
+        assertEquals(110, bear.getHealth(), 1e-9);
+        assertEquals(11, bear.getAttack(), 1e-9);
+        assertEquals(5.5, bear.getSpeed(), 1e-9);
+
+        // leveling up from 2 to 3 lands on the same stats as starting at level 3
+        bear.gainExp(200);
+        bear.levelUp();
+        Friend levelThree = friendFactory.createBear("Bear", 100, 10, 5, 3);
+        assertEquals(levelThree.getHealth(), bear.getHealth(), 1e-9);
+        assertEquals(levelThree.getAttack(), bear.getAttack(), 1e-9);
+        assertEquals(levelThree.getSpeed(), bear.getSpeed(), 1e-9);
+    }
+
+    @Test
+    void levelingUpKeepsDamageProportional() {
+        Friend hurt = friendFactory.createBear("Hurt", 100, 10, 5);
+        hurt.setHealth(50);
+        hurt.gainExp(100);
+        hurt.levelUp();
+        assertEquals(55, hurt.getHealth(), 1e-9);
+
+        Friend knockedOut = friendFactory.createBear("Out", 100, 10, 5);
+        knockedOut.setHealth(0);
+        knockedOut.gainExp(100);
+        knockedOut.levelUp();
+        assertEquals(0, knockedOut.getHealth());
+    }
+
+    @Test
     void constructorRejectsLevelLessThan1() {
         assertThrows(IllegalArgumentException.class, () -> friendFactory.createBear("bear",10.0, 10.0, 10.0, 0));
     }
@@ -105,5 +141,61 @@ class FriendTest {
         Friend bear = friendFactory.createBear("Bear");
         double calculatedPower = bear.getAttack() + bear.getHealth() + bear.getSpeed();
         assertEquals(calculatedPower, bear.getPower());
+    }
+
+    @Test
+    void factoryCreatesRandomFriends() {
+        for (int i = 0; i < 20; i++) {
+            Friend subject = friendFactory.createFriend();
+            assertTrue(List.of("Bear", "Elephant", "Fox", "Wolf").contains(subject.getSpecies()));
+            assertNotNull(subject.getName());
+            assertEquals(1, subject.getLevel());
+        }
+    }
+
+    @Test
+    void factoryCreatesRandomFriendsAtALevel() {
+        assertEquals(5, friendFactory.createFriend(5).getLevel());
+    }
+
+    @Test
+    void maxHealthStartsFullAndGrowsWithLevel() {
+        Friend bear = friendFactory.createBear("Bear", 100, 10, 5, 3);
+        assertEquals(120, bear.getMaxHealth(), 1e-9);
+        assertEquals(bear.getMaxHealth(), bear.getHealth());
+
+        bear.setHealth(0);
+        bear.gainExp(300);
+        bear.levelUp();
+        assertEquals(130, bear.getMaxHealth(), 1e-9);
+        assertEquals(0, bear.getHealth());
+    }
+
+    @Test
+    void healingRevivesButNeverGoesOverMaxHealth() {
+        Friend bear = friendFactory.createBear("Bear", 100, 10, 5);
+        bear.setHealth(0);
+        bear.heal(30);
+        assertEquals(30, bear.getHealth());
+        bear.heal(500);
+        assertEquals(100, bear.getHealth());
+        assertThrows(IllegalArgumentException.class, () -> bear.heal(-1));
+    }
+
+    @Test
+    void attackBoostsAddUpUntilCleared() {
+        Friend bear = friendFactory.createBear("Bear", 100, 10, 5);
+        assertEquals(10, bear.getBattleAttack());
+
+        bear.boostAttackForNextBattle(20);
+        bear.boostAttackForNextBattle(30);
+        assertEquals(50, bear.getAttackBoostPercent());
+        assertEquals(15, bear.getBattleAttack(), 1e-9);
+        // the base attack is untouched
+        assertEquals(10, bear.getAttack());
+
+        bear.clearAttackBoost();
+        assertEquals(10, bear.getBattleAttack());
+        assertThrows(IllegalArgumentException.class, () -> bear.boostAttackForNextBattle(-1));
     }
 }

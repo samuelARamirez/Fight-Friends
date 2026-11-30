@@ -1,8 +1,13 @@
 package fightfriends;
 
 import fightfriends.areas.Area;
+import fightfriends.areas.AreaContent;
+import fightfriends.areas.AreaFactory;
+import fightfriends.artifacts.ArtifactFactory;
 import fightfriends.characters.Character;
+import fightfriends.characters.CharacterFactory;
 import fightfriends.characters.Player;
+import fightfriends.friends.FriendFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -134,12 +139,29 @@ public class World {
     }
 
     public static class Builder {
+        private static final String HOME_VILLAGE_NAME = "Home Village";
+        private static final int NUM_WILD_BIOMES = 3;
+
         private final List<List<Area>> areas;
         private final Map<Character, Position> charactersToPositions;
+        private final Random random;
+        private final AreaFactory areaFactory = new AreaFactory();
+        private final CharacterFactory characterFactory = new CharacterFactory();
+        private final ArtifactFactory artifactFactory = new ArtifactFactory();
+        private final FriendFactory friendFactory = new FriendFactory();
 
         public Builder(){
+            this(new Random());
+        }
+
+        public Builder(Random random){
             areas = new ArrayList<>();
             charactersToPositions = new HashMap<>();
+            this.random = random;
+        }
+
+        private boolean isInsideGrid(int x, int y) {
+            return y >= 0 && y < areas.size() && x >= 0 && x < areas.get(y).size();
         }
 
         // Areas are supplied row by row; x is the column and y is the row.
@@ -176,16 +198,37 @@ public class World {
             return addCharacterAtXY(x, y, player);
         }
 
+        // n is the number of rows and m is the number of columns, matching createGridOfAreas.
         public Builder randomGridOfNxM(int n, int m){
-            //TODO
-            return this;
+            if (n <= 0 || m <= 0) {
+                throw new IllegalArgumentException("A grid needs at least one row and one column");
+            }
+            List<Area> gridAreas = new ArrayList<>();
+            for (int y = 0; y < n; y++) {
+                for (int x = 0; x < m; x++) {
+                    gridAreas.add(createRandomWildArea(x, y));
+                }
+            }
+            return createGridOfAreas(n, m, gridAreas);
         }
 
+        private Area createRandomWildArea(int x, int y) {
+            String coordinates = " (" + x + ", " + y + ")";
+            switch (random.nextInt(NUM_WILD_BIOMES)) {
+                case 0: return areaFactory.createForest("Forest" + coordinates);
+                case 1: return areaFactory.createDesert("Desert" + coordinates);
+                default: return areaFactory.createTundra("Tundra" + coordinates);
+            }
+        }
+
+        // The home village replaces whatever area was at x, y and always has a merchant and a trainer.
         public Builder setHomeVillageAtXY(int x, int y){
-            //ensure x and y are within the size of the grid
-            //home village is where a couple of merchants are guaranteed
-            //TODO
-            return this;
+            if (!isInsideGrid(x, y)) {
+                throw new IllegalArgumentException("Home village position is outside the world");
+            }
+            areas.get(y).set(x, areaFactory.createVillage(HOME_VILLAGE_NAME));
+            addCharacterAtXY(x, y, characterFactory.createMerchant());
+            return addCharacterAtXY(x, y, characterFactory.createTrainer());
         }
 
         public Builder addPlayer(Player player){
@@ -193,15 +236,50 @@ public class World {
         }
 
         public Builder addCharactersRandomly(List<Character> charactersToAdd){
-            //TODO
+            if (areas.isEmpty()) {
+                throw new IllegalStateException("Create the areas before placing characters");
+            }
+            for (Character character : charactersToAdd) {
+                int y = random.nextInt(areas.size());
+                int x = random.nextInt(areas.get(y).size());
+                addCharacterAtXY(x, y, character);
+            }
             return this;
+        }
+
+        /**
+         * Rolls once per area: first against the area's chance of having any content,
+         * then against its content chances to decide what spawns there.
+         */
+        public Builder populateAreasRandomly(){
+            if (areas.isEmpty()) {
+                throw new IllegalStateException("Create the areas before populating them");
+            }
+            for (int y = 0; y < areas.size(); y++) {
+                for (int x = 0; x < areas.get(y).size(); x++) {
+                    Area area = areas.get(y).get(x);
+                    if (random.nextDouble() < area.getChanceOfContent()) {
+                        addContentAtXY(x, y, area.chooseContent(random.nextDouble()));
+                    }
+                }
+            }
+            return this;
+        }
+
+        private void addContentAtXY(int x, int y, AreaContent content) {
+            switch (content) {
+                case GOLD -> addCollectibleAtXY(x, y, artifactFactory.createGold());
+                case ARTIFACT -> addCollectibleAtXY(x, y, artifactFactory.createArtifact());
+                case FRIEND -> addCollectibleAtXY(x, y, friendFactory.createFriend());
+                case TRAINER -> addCharacterAtXY(x, y, characterFactory.createTrainer());
+                case MERCHANT -> addCharacterAtXY(x, y, characterFactory.createMerchant());
+            }
         }
 
         public Builder distributeCollectiblesRandomly(List<Collectible> collectibles){
             if (areas.isEmpty()) {
                 throw new IllegalStateException("Create the areas before placing collectibles");
             }
-            Random random = new Random();
             for (Collectible item : collectibles) {
                 int y = random.nextInt(areas.size());
                 int x = random.nextInt(areas.get(y).size());

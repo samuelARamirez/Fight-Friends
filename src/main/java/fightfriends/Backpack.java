@@ -100,7 +100,7 @@ public class Backpack {
         if (!friendPotionList.isEmpty()) {
             friendPotionString.append("Friend Potions: \n");
             for (FriendPotion potion: friendPotionList) {
-                friendPotionString.append(INDENT).append(potion.getName()).append(", ").append(potion.getStrengthPoints()).append("\n");
+                friendPotionString.append(INDENT).append(potion.getName()).append(", ").append(potion.getStrengthBoostPercent()).append("\n");
             }
             return friendPotionString.toString();
         } else {
@@ -124,6 +124,10 @@ public class Backpack {
 
     public void add(Artifact artifact) {
         items.add(artifact);
+    }
+
+    public boolean remove(Artifact artifact) {
+        return items.remove(artifact);
     }
 
     public boolean hasRoom() {

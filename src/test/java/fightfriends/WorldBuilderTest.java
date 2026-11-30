@@ -2,11 +2,16 @@ package fightfriends;
 
 import fightfriends.areas.Area;
 import fightfriends.areas.AreaFactory;
+import fightfriends.artifacts.Artifact;
+import fightfriends.battle.FixedRandom;
+import fightfriends.characters.Character;
 import fightfriends.characters.Player;
 import fightfriends.characters.CharacterFactory;
 import fightfriends.characters.Trainer;
+import fightfriends.friends.Friend;
 import org.junit.jupiter.api.Test;
 import java.util.List;
+import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorldBuilderTest {
@@ -89,6 +94,78 @@ class WorldBuilderTest {
         assertEquals(0, world.findLocationOf(player).xPos());
         assertEquals(0, world.findLocationOf(player).yPos());
         assertEquals("Home", world.getAreaAt(0, 0).getName());
+    }
+
+    @Test
+    void randomGridUsesWildBiomesWithCoordinateNames() {
+        Player player = (Player) characterFactory.createPlayer("Sam");
+        World world = new World.Builder(new Random(1)).randomGridOfNxM(3, 4).addPlayer(player).build();
+        assertEquals(12, world.getAreas().size());
+        assertNull(world.getAreaAt(4, 0));
+        assertNotNull(world.getAreaAt(3, 2));
+        assertNull(world.getAreaAt(0, 3));
+        for (Area area : world.getAreas()) {
+            assertTrue(List.of("Forest", "Desert", "Tundra").contains(area.getBiome()));
+        }
+        assertEquals(world.getAreaAt(2, 1).getBiome() + " (2, 1)", world.getAreaAt(2, 1).getName());
+        assertThrows(IllegalArgumentException.class, () -> new World.Builder().randomGridOfNxM(0, 3));
+        assertThrows(IllegalArgumentException.class, () -> new World.Builder().randomGridOfNxM(3, 0));
+    }
+
+    @Test
+    void homeVillageHasAMerchantAndATrainer() {
+        Player player = (Player) characterFactory.createPlayer("Sam");
+        World world = grid().setHomeVillageAtXY(1, 1).addPlayer(player).build();
+        assertEquals("Village", world.getAreaAt(1, 1).getBiome());
+        assertEquals("Home Village", world.getAreaAt(1, 1).getName());
+        List<Character> villagers = world.getCharactersAt(1, 1);
+        assertEquals(2, villagers.size());
+        assertTrue(villagers.stream().anyMatch(Character::isMerchant));
+        assertTrue(villagers.stream().anyMatch(Character::isTrainer));
+        assertThrows(IllegalArgumentException.class, () -> grid().setHomeVillageAtXY(2, 0));
+        assertThrows(IllegalArgumentException.class, () -> grid().setHomeVillageAtXY(0, -1));
+    }
+
+    @Test
+    void addsCharactersRandomlyInsideTheWorld() {
+        Player player = (Player) characterFactory.createPlayer("Sam");
+        List<Character> trainers = List.of(characterFactory.createTrainer("A"), characterFactory.createTrainer("B"),
+                characterFactory.createTrainer("C"));
+        World world = grid().addPlayer(player).addCharactersRandomly(trainers).build();
+        for (Character trainer : trainers) {
+            assertNotNull(world.getAreaAt(world.findLocationOf(trainer)));
+        }
+        assertThrows(IllegalStateException.class, () -> new World.Builder().addCharactersRandomly(trainers));
+    }
+
+    @Test
+    void populatingSpawnsEachKindOfContent() {
+        // forest chances add up to: gold < .2, artifact < .5, friend < .8, trainer < .95, merchant < 1
+        World world = new World.Builder(new FixedRandom(0, .1, 0, .3, 0, .6, 0, .9, 0, .97))
+                .createGridOfAreas(1, 5, List.of(areaFactory.createForest("A"), areaFactory.createForest("B"),
+                        areaFactory.createForest("C"), areaFactory.createForest("D"), areaFactory.createForest("E")))
+                .populateAreasRandomly()
+                .addPlayer((Player) characterFactory.createPlayer("Sam")).build();
+        assertInstanceOf(Gold.class, world.getAreaAt(0, 0).getCollectibles().getFirst());
+        assertInstanceOf(Artifact.class, world.getAreaAt(1, 0).getCollectibles().getFirst());
+        assertInstanceOf(Friend.class, world.getAreaAt(2, 0).getCollectibles().getFirst());
+        assertTrue(world.getCharactersAt(3, 0).getFirst().isTrainer());
+        assertTrue(world.getCharactersAt(4, 0).getFirst().isMerchant());
+    }
+
+    @Test
+    void populatingRespectsEachAreasChanceOfContent() {
+        // the first desert misses its 50% roll, the second hits it, and the village never spawns anything
+        World world = new World.Builder(new FixedRandom(.6, .4, 0, 0))
+                .createGridOfAreas(1, 3, List.of(areaFactory.createDesert("Dry"), areaFactory.createDesert("Dunes"),
+                        areaFactory.createVillage("Home")))
+                .populateAreasRandomly()
+                .addPlayer((Player) characterFactory.createPlayer("Sam")).build();
+        assertTrue(world.getAreaAt(0, 0).getCollectibles().isEmpty());
+        assertInstanceOf(Gold.class, world.getAreaAt(1, 0).getCollectibles().getFirst());
+        assertTrue(world.getAreaAt(2, 0).getCollectibles().isEmpty());
+        assertEquals(1, world.getCharactersAt(0, 0).size());
+        assertThrows(IllegalStateException.class, () -> new World.Builder().populateAreasRandomly());
     }
 
     @Test
