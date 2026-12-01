@@ -68,7 +68,8 @@ jacocoTestCoverageVerification {
         rule {
             element = 'CLASS'
             // command line UI code does not need coverage
-            excludes = ['fightfriends.TerminalGame',
+            excludes = ['fightfriends.ui.*',
+                        'fightfriends.TerminalGame',
                         'fightfriends.commands.TerminalCommandProvider',
                         'fightfriends.battle.TerminalChoiceProvider']
             limit {
