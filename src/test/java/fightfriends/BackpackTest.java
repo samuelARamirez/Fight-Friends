@@ -115,4 +115,17 @@ public class BackpackTest {
         assertEquals(0, backpack.getNumItemsInBackpack());
         assertFalse(backpack.remove(carrot));
     }
+    @Test
+    void canModifyBackpackCreatedFromImmutableList() {
+        Artifact carrot = artifactFactory.createFood("Carrot", 10);
+        Artifact apple = artifactFactory.createFood("Apple", 5);
+        List<Artifact> originalItems = List.of(carrot);
+        Backpack backpack = new Backpack(originalItems, 2);
+
+        backpack.add(apple);
+        assertTrue(backpack.contains(apple));
+        assertTrue(backpack.remove(carrot));
+        assertEquals(List.of(apple), backpack.getItems());
+        assertEquals(List.of(carrot), originalItems);
+    }
 }

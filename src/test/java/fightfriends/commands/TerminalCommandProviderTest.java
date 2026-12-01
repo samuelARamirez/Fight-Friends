@@ -1,6 +1,7 @@
 package fightfriends.commands;
 
 import fightfriends.Collectible;
+import fightfriends.FightFriends;
 import fightfriends.World;
 import fightfriends.areas.AreaFactory;
 import fightfriends.artifacts.ArtifactFactory;
@@ -220,5 +221,26 @@ class TerminalCommandProviderTest {
         World world = buildWorld();
 
         assertThrows(NoSuchElementException.class, () -> terminal("").chooseCommand(world));
+    }
+    @Test
+    void presentationDemoRunsThroughTheGameLoop() {
+        World world = buildWorld();
+        // INVENTORY; BUY bread; TAKE gold (first item); HEAL Ember;
+        // FIGHT Rival using Normal; INVENTORY again; MOVE to East to end the turn.
+        // Buying the only merchant item removes BUY, so HEAL becomes 6 and FIGHT becomes 5.
+        CommandProvider commands = terminal("2\n5\n4\n1\n6\n5\n1\n2\n3\n");
+        FightFriends game = new FightFriends(world, commands, 1);
+
+        game.play();
+
+        assertEquals(1, game.getTurnCount());
+        assertEquals("East", world.getPlayerArea().getName());
+        assertEquals(133, player.getGoldBalance()); // 100 - 2 + 25 + 10
+        assertTrue(player.getBackpack().contains(bread));
+        assertFalse(player.getBackpack().contains(potion));
+        assertFalse(world.getAreaAt(0, 0).getCollectibles().contains(gold));
+        assertEquals(69, fox.getHealth(), 1e-9); // 40 + 30 healing - 1 damage
+        assertEquals(0, fox.getAttackBoostPercent());
+        assertEquals(0, rival.getFriends().getFirst().getHealth());
     }
 }

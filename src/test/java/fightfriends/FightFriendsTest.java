@@ -499,4 +499,37 @@ class FightFriendsTest {
         assertTrue(game.getTurnCount() > 0);
         assertEquals(2, player.getVisitedAreas().size());
     }
+    @Test
+    void observersSeeCommandsAfterWorldChangesAndCanDetach() {
+        Player player = (Player) characterFactory.createPlayer("Sam");
+        World world = new World.Builder().createGridOfAreas(1, 2, List.of(
+                areaFactory.createForest("Home"), areaFactory.createDesert("East")))
+                .addPlayer(player).build();
+        CommandFactory factory = new CommandFactory((battle, friend) -> new NormalStrategy(),
+                (battle, friend) -> new NormalStrategy());
+        FightFriends game = new FightFriends(world,
+                currentWorld -> factory.createMoveCommand(player, currentWorld, new World.Position(1, 0)), 1);
+        List<String> events = new ArrayList<>();
+        fightfriends.observers.Observer observer = event -> events.add(event + ": " + world.getPlayerArea().getName());
+        game.attach(observer);
+        game.attach(observer);
+        game.play();
+        assertEquals(List.of("Game started: Home", "Turn 1: MOVE: East", "Game over: East"), events);
+        game.detach(observer);
+        game.notifyObservers("Detached");
+        assertEquals(3, events.size());
+    }
+
+    @Test
+    void mapGridPreservesCoordinatesAndCannotBeEditedByView() {
+        World world = new World.Builder().createGridOfAreas(1, 2, List.of(
+                areaFactory.createForest("Home"), areaFactory.createDesert("East")))
+                .addPlayer((Player) characterFactory.createPlayer("Sam")).build();
+        List<List<Area>> grid = world.getAreaGrid();
+        assertSame(world.getAreaAt(1, 0), grid.get(0).get(1));
+        assertThrows(UnsupportedOperationException.class, () -> grid.clear());
+        assertThrows(UnsupportedOperationException.class, () -> grid.get(0).clear());
+        world.addArea(areaFactory.createTundra("North"));
+        assertEquals(2, grid.get(0).size());
+    }
 }

@@ -117,6 +117,11 @@ public class World {
     }
 
     // Compatibility with the existing flat-area API while the grid builder is unfinished.
+    /** Read-only grid snapshot for views; areas remain the world's domain objects. */
+    public List<List<Area>> getAreaGrid() {
+        return areas.stream().map(List::copyOf).toList();
+    }
+
     public List<Area> getAreas() {
         return areas.stream().flatMap(List::stream).toList();
     }
@@ -158,7 +163,7 @@ public class World {
         private final List<List<Area>> areas;
         private final Map<Character, Position> charactersToPositions;
         private final Random random;
-        private final AreaFactory areaFactory = new AreaFactory();
+        private final AreaFactory areaFactory;
         private final CharacterFactory characterFactory = new CharacterFactory();
         private final ArtifactFactory artifactFactory = new ArtifactFactory();
         private final FriendFactory friendFactory = new FriendFactory();
@@ -171,6 +176,7 @@ public class World {
             areas = new ArrayList<>();
             charactersToPositions = new HashMap<>();
             this.random = random;
+            this.areaFactory = new AreaFactory(random);
         }
 
         private boolean isInsideGrid(int x, int y) {
@@ -219,18 +225,17 @@ public class World {
             List<Area> gridAreas = new ArrayList<>();
             for (int y = 0; y < n; y++) {
                 for (int x = 0; x < m; x++) {
-                    gridAreas.add(createRandomWildArea(x, y));
+                    gridAreas.add(createRandomWildArea());
                 }
             }
             return createGridOfAreas(n, m, gridAreas);
         }
 
-        private Area createRandomWildArea(int x, int y) {
-            String coordinates = " (" + x + ", " + y + ")";
+        private Area createRandomWildArea() {
             switch (random.nextInt(NUM_WILD_BIOMES)) {
-                case 0: return areaFactory.createForest("Forest" + coordinates);
-                case 1: return areaFactory.createDesert("Desert" + coordinates);
-                default: return areaFactory.createTundra("Tundra" + coordinates);
+                case 0: return areaFactory.createForest();
+                case 1: return areaFactory.createDesert();
+                default: return areaFactory.createTundra();
             }
         }
 

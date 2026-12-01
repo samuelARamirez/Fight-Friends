@@ -97,7 +97,7 @@ class WorldBuilderTest {
     }
 
     @Test
-    void randomGridUsesWildBiomesWithCoordinateNames() {
+    void randomGridUsesWildBiomesWithPlaceNames() {
         Player player = (Player) characterFactory.createPlayer("Sam");
         World world = new World.Builder(new Random(1)).randomGridOfNxM(3, 4).addPlayer(player).build();
         assertEquals(12, world.getAreas().size());
@@ -107,7 +107,11 @@ class WorldBuilderTest {
         for (Area area : world.getAreas()) {
             assertTrue(List.of("Forest", "Desert", "Tundra").contains(area.getBiome()));
         }
-        assertEquals(world.getAreaAt(2, 1).getBiome() + " (2, 1)", world.getAreaAt(2, 1).getName());
+        assertEquals("Copper Dunes", world.getAreaAt(2, 1).getName());
+        for (Area area : world.getAreas()) {
+            assertFalse(area.getName().contains("("));
+            assertFalse(area.getName().isBlank());
+        }
         assertThrows(IllegalArgumentException.class, () -> new World.Builder().randomGridOfNxM(0, 3));
         assertThrows(IllegalArgumentException.class, () -> new World.Builder().randomGridOfNxM(3, 0));
     }

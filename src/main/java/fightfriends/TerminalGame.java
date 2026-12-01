@@ -8,6 +8,8 @@ import fightfriends.commands.CommandFactory;
 import fightfriends.commands.TerminalCommandProvider;
 
 import java.io.PrintStream;
+import java.awt.GraphicsEnvironment;
+import fightfriends.ui.WorldMapObserver;
 import java.util.NoSuchElementException;
 import java.util.Random;
 import java.util.Scanner;
@@ -28,12 +30,23 @@ public class TerminalGame {
 
         CommandFactory commandFactory = new CommandFactory(new TerminalChoiceProvider(input, output, random),
                 new RandomChoiceProvider(random));
-        FightFriends game = new FightFriends(FightFriends.buildWorld(player, random),
+        World world = FightFriends.buildWorld(player, random);
+        FightFriends game = new FightFriends(world,
                 new TerminalCommandProvider(input, output, commandFactory), FightFriends.UNLIMITED_TURNS);
+        WorldMapObserver map = null;
+        if (!GraphicsEnvironment.isHeadless()) {
+            map = new WorldMapObserver(world);
+            game.attach(map);
+        }
         try {
             game.play();
         } catch (NoSuchElementException closedInput) {
             // closing the input (Ctrl+D, or Ctrl+Z then Enter on Windows) is how a person stops playing
+        } finally {
+            if (map != null) {
+                game.detach(map);
+                map.close();
+            }
         }
         output.println("Thanks for playing!");
     }

@@ -23,7 +23,7 @@ public class Backpack {
         if (capacity < items.size()) {
             throw new IllegalArgumentException("Backpack capacity cannot be less than the number of items");
         }
-        this.items = items;
+        this.items = new ArrayList<>(items);
         this.capacity = capacity;
     }
 
